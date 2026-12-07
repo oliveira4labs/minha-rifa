@@ -14,11 +14,14 @@ function OrderActions({ order, onApprove, onCancel }) {
   );
 }
 
+const ONLINE_METHOD = { pix: ' (Pix)', credit_card: ' (cartão)' };
+
 function OrderTiming({ order }) {
   if (order.status === 'pending') {
     return <>Reservado em {formatDate(order.created_at)} · prazo do comprador acaba em <Countdown to={order.expires_at} /></>;
   }
   if (order.status === 'proof_sent') return <>Pagamento informado em {formatDate(order.proof_sent_at)}</>;
+  if (order.paid_online) return <>Pago pela InfinitePay{ONLINE_METHOD[order.payment_capture_method] ?? ''} em {formatDate(order.paid_at)}</>;
   return <>Confirmado em {formatDate(order.paid_at)}</>;
 }
 

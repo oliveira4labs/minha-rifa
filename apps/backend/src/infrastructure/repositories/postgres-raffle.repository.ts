@@ -20,6 +20,8 @@ const toRaffle = (r: RaffleRow): Raffle => ({
   drawDate: r.draw_date,
   status: r.status,
   visibility: r.visibility,
+  paymentMethod: r.payment_method,
+  infinitepayHandle: r.infinitepay_handle,
   winnerNumber: r.winner_number,
   drawnAt: r.drawn_at,
   createdAt: r.created_at,
@@ -56,10 +58,10 @@ export class PostgresRaffleRepository extends RaffleRepository {
   async create(r: NewRaffle): Promise<number> {
     const row = await this.db.one<IdRow>(
       `INSERT INTO raffles (slug, user_id, title, description, total_numbers, price_cents, pix_key, whatsapp,
-         reserve_minutes, max_per_buyer, draw_date, visibility, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+         reserve_minutes, max_per_buyer, draw_date, visibility, payment_method, infinitepay_handle, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
       [r.slug, r.userId, r.title, r.description, r.totalNumbers, r.priceCents, r.pixKey, r.whatsapp,
-        r.reserveMinutes, r.maxPerBuyer, r.drawDate, r.visibility, r.createdAt],
+        r.reserveMinutes, r.maxPerBuyer, r.drawDate, r.visibility, r.paymentMethod, r.infinitepayHandle, r.createdAt],
     );
     return row!.id;
   }
@@ -67,9 +69,10 @@ export class PostgresRaffleRepository extends RaffleRepository {
   async update(id: number, d: RaffleDetails): Promise<void> {
     await this.db.query(
       `UPDATE raffles SET title = $1, description = $2, pix_key = $3, whatsapp = $4, reserve_minutes = $5,
-         max_per_buyer = $6, draw_date = $7, total_numbers = $8, price_cents = $9, visibility = $10 WHERE id = $11`,
+         max_per_buyer = $6, draw_date = $7, total_numbers = $8, price_cents = $9, visibility = $10,
+         payment_method = $11, infinitepay_handle = $12 WHERE id = $13`,
       [d.title, d.description, d.pixKey, d.whatsapp, d.reserveMinutes, d.maxPerBuyer, d.drawDate,
-        d.totalNumbers, d.priceCents, d.visibility, id],
+        d.totalNumbers, d.priceCents, d.visibility, d.paymentMethod, d.infinitepayHandle, id],
     );
   }
 

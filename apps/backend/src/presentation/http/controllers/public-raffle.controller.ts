@@ -3,16 +3,18 @@ import {
 } from '@nestjs/common';
 import type { OkDto } from '../../../application/common/dto/ok.dto.js';
 import {
-  type BuyerOrderDto, type CartDto, HoldNumberDto, type PublicRaffleDto, ReleaseNumberDto, type ReservationDto,
-  ReserveNumbersDto,
+  type BuyerOrderDto, type CartDto, ConfirmPaymentDto, HoldNumberDto, type PaymentConfirmationDto, type PaymentLinkDto,
+  type PublicRaffleDto, ReleaseNumberDto, type ReservationDto, ReserveNumbersDto,
 } from '../../../application/public-raffle/dto/public-raffle.dto.js';
 import { GetSessionUserUseCase } from '../../../application/auth/use-cases/get-session-user.use-case.js';
+import { ConfirmOnlinePaymentUseCase } from '../../../application/public-raffle/use-cases/confirm-online-payment.use-case.js';
 import { GetBuyerOrderUseCase } from '../../../application/public-raffle/use-cases/get-buyer-order.use-case.js';
 import { GetPublicRaffleUseCase } from '../../../application/public-raffle/use-cases/get-public-raffle.use-case.js';
 import { HoldNumberUseCase } from '../../../application/public-raffle/use-cases/hold-number.use-case.js';
 import { MarkProofSentUseCase } from '../../../application/public-raffle/use-cases/mark-proof-sent.use-case.js';
 import { ReleaseNumberUseCase } from '../../../application/public-raffle/use-cases/release-number.use-case.js';
 import { ReserveNumbersUseCase } from '../../../application/public-raffle/use-cases/reserve-numbers.use-case.js';
+import { StartOnlinePaymentUseCase } from '../../../application/public-raffle/use-cases/start-online-payment.use-case.js';
 import { appConfig } from '../../../config/app.config.js';
 import { SessionToken } from '../guards/auth.guard.js';
 import { RateLimit } from '../guards/rate-limit.guard.js';
@@ -32,6 +34,8 @@ export class PublicRaffleController {
     private readonly getBuyerOrder: GetBuyerOrderUseCase,
     private readonly markProofSent: MarkProofSentUseCase,
     private readonly getSessionUser: GetSessionUserUseCase,
+    private readonly startOnlinePayment: StartOnlinePaymentUseCase,
+    private readonly confirmOnlinePayment: ConfirmOnlinePaymentUseCase,
   ) {}
 
   @Get('r/:slug')
@@ -71,5 +75,23 @@ export class PublicRaffleController {
   @RateLimit(SUBMIT_LIMIT)
   proofSent(@Param('token') token: string): Promise<OkDto> {
     return this.markProofSent.execute(token);
+  }
+
+  @Post('pedido/:token/pagamento')
+  @HttpCode(200)
+  @RateLimit(SUBMIT_LIMIT)
+  payment(@Param('token') token: string): Promise<PaymentLinkDto> {
+    return this.startOnlinePayment.execute(token);
+  }
+
+  @Post('pagamentos/infinitepay/confirmar')
+  @HttpCode(200)
+  @RateLimit(SUBMIT_LIMIT)
+  confirmPayment(@Body() data: ConfirmPaymentDto): Promise<PaymentConfirmationDto> {
+    return this.confirmOnlinePayment.execute({
+      orderNsu: data.order_nsu,
+      slug: data.slug || data.invoice_slug,
+      transactionNsu: data.transaction_nsu,
+    });
   }
 }

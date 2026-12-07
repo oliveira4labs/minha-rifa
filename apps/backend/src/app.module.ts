@@ -4,6 +4,7 @@ import { USE_CASES } from './application/index.js';
 import { InfrastructureModule } from './infrastructure/infrastructure.module.js';
 import { AuthController } from './presentation/http/controllers/auth.controller.js';
 import { OrdersController } from './presentation/http/controllers/orders.controller.js';
+import { PaymentWebhookController } from './presentation/http/controllers/payment-webhook.controller.js';
 import { PrivatePhotosController } from './presentation/http/controllers/private-photos.controller.js';
 import { RemoteConfigController } from './presentation/http/controllers/remote-config.controller.js';
 import { PublicRaffleController } from './presentation/http/controllers/public-raffle.controller.js';
@@ -18,7 +19,8 @@ import { PurgeExpiredSessionsJob } from './presentation/jobs/purge-expired-sessi
 
 @Module({
   imports: [InfrastructureModule],
-  controllers: [AuthController, RafflesController, OrdersController, PublicRaffleController, PrivatePhotosController, RemoteConfigController],
+  controllers: [AuthController, RafflesController, OrdersController, PublicRaffleController, PrivatePhotosController, RemoteConfigController,
+    PaymentWebhookController],
   providers: [
     ...USE_CASES,
     AuthGuard,

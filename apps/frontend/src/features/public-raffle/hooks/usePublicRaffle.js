@@ -13,9 +13,10 @@ async function fetchOrders(slug) {
   const orders = (await Promise.all(
     loadOrderTokens(slug).map((token) => publicRaffleApi.getOrder(token).catch(() => null)),
   )).filter(Boolean);
-  const inactive = orders.filter((o) => INACTIVE.has(o.status));
+  const isInactive = (o) => INACTIVE.has(o.status) && !o.refund_needed;
+  const inactive = orders.filter(isInactive);
   inactive.forEach((o) => removeOrderToken(slug, o.token));
-  return { active: orders.filter((o) => !INACTIVE.has(o.status)), inactive };
+  return { active: orders.filter((o) => !isInactive(o)), inactive };
 }
 
 export function usePublicRaffle(slug, { paused = false } = {}) {

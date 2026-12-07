@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { DatabaseError } from 'pg';
 import type {
-  NewHeldOrder, Order, ReleaseStatus, TakenNumber,
+  ConfirmedPayment, NewHeldOrder, Order, PaymentLinkRecord, ReleaseStatus, TakenNumber,
 } from '../../domain/interfaces/order.interface.js';
 import type { NumberCounts } from '../../domain/interfaces/raffle.interface.js';
 import { NumbersUnavailableError } from '../../domain/errors/domain.errors.js';
@@ -25,6 +25,13 @@ const toOrder = (r: OrderRow): Order => ({
   expiresAt: r.expires_at,
   proofSentAt: r.proof_sent_at,
   paidAt: r.paid_at,
+  paymentUrl: r.payment_url,
+  paymentHandle: r.payment_handle,
+  paymentAmountCents: r.payment_amount_cents,
+  paymentTransactionNsu: r.payment_transaction_nsu,
+  paymentCaptureMethod: r.payment_capture_method,
+  refundNeededAt: r.refund_needed_at,
+  refundedAt: r.refunded_at,
 });
 
 const isTicketConflict = (err: unknown) =>
@@ -119,7 +126,20 @@ export class PostgresOrderRepository extends OrderRepository {
       const id = row!.id;
       await this.insertTickets(order.raffleId, id, order.numbers);
       return {
-        ...order, id, status: 'held', buyerName: null, buyerPhone: null, proofSentAt: null, paidAt: null,
+        ...order,
+        id,
+        status: 'held',
+        buyerName: null,
+        buyerPhone: null,
+        proofSentAt: null,
+        paidAt: null,
+        paymentUrl: null,
+        paymentHandle: null,
+        paymentAmountCents: null,
+        paymentTransactionNsu: null,
+        paymentCaptureMethod: null,
+        refundNeededAt: null,
+        refundedAt: null,
       };
     });
   }
@@ -170,6 +190,78 @@ export class PostgresOrderRepository extends OrderRepository {
       await this.db.query('DELETE FROM tickets WHERE order_id = $1', [id]);
       await this.db.query('UPDATE orders SET status = $1 WHERE id = $2', [status, id]);
     });
+  }
+
+  async savePaymentLink(id: number, link: PaymentLinkRecord): Promise<Order | null> {
+    const row = await this.db.one<OrderRow>(
+      `UPDATE orders SET payment_url = $1, payment_handle = $2, payment_amount_cents = $3
+       WHERE id = $4 AND payment_url IS NULL RETURNING *`,
+      [link.url, link.handle, link.amountCents, id],
+    );
+    return row ? toOrder(row) : null;
+  }
+
+  async markPaidOnline(id: number, payment: ConfirmedPayment): Promise<boolean> {
+    const row = await this.db.one<IdRow>(
+      `UPDATE orders SET status = 'paid', paid_at = $1, payment_transaction_nsu = $2, payment_capture_method = $3
+       WHERE id = $4 AND status IN ('pending', 'proof_sent') RETURNING id`,
+      [payment.paidAt, payment.transactionNsu, payment.captureMethod, id],
+    );
+    return row != null;
+  }
+
+  async restorePaid(order: Order, payment: ConfirmedPayment): Promise<boolean> {
+    return this.db.transaction(async () => {
+      await this.lock(order.id);
+      const row = await this.db.one<OrderRow>(
+        `SELECT * FROM orders WHERE id = $1 AND status IN ('expired', 'cancelled') AND refund_needed_at IS NULL`,
+        [order.id],
+      );
+      if (!row || !row.numbers.length) return false;
+      await this.insertTickets(row.raffle_id, row.id, row.numbers);
+      await this.db.query(
+        `UPDATE orders SET status = 'paid', paid_at = $1, payment_transaction_nsu = $2, payment_capture_method = $3
+         WHERE id = $4`,
+        [payment.paidAt, payment.transactionNsu, payment.captureMethod, row.id],
+      );
+      return true;
+    });
+  }
+
+  async attachPayment(id: number, payment: ConfirmedPayment): Promise<boolean> {
+    const row = await this.db.one<IdRow>(
+      `UPDATE orders SET payment_transaction_nsu = $1, payment_capture_method = $2
+       WHERE id = $3 AND status = 'paid' AND payment_transaction_nsu IS NULL RETURNING id`,
+      [payment.transactionNsu, payment.captureMethod, id],
+    );
+    return row != null;
+  }
+
+  async flagRefund(id: number, payment: ConfirmedPayment): Promise<void> {
+    await this.db.query(
+      `UPDATE orders SET refund_needed_at = COALESCE(refund_needed_at, $1),
+         payment_transaction_nsu = COALESCE(payment_transaction_nsu, $2),
+         payment_capture_method = COALESCE(payment_capture_method, $3)
+       WHERE id = $4`,
+      [payment.paidAt, payment.transactionNsu, payment.captureMethod, id],
+    );
+  }
+
+  async listRefundsByRaffle(raffleId: number): Promise<Order[]> {
+    const rows = await this.db.query<OrderRow>(
+      `SELECT * FROM orders WHERE raffle_id = $1 AND refund_needed_at IS NOT NULL
+       ORDER BY refunded_at IS NOT NULL, refund_needed_at DESC, id DESC`,
+      [raffleId],
+    );
+    return rows.map(toOrder);
+  }
+
+  async markRefunded(id: number, refundedAt: number): Promise<boolean> {
+    const row = await this.db.one<IdRow>(
+      `UPDATE orders SET refunded_at = $1 WHERE id = $2 AND refund_needed_at IS NOT NULL AND refunded_at IS NULL RETURNING id`,
+      [refundedAt, id],
+    );
+    return row != null;
   }
 
   private async lock(orderId: number): Promise<void> {

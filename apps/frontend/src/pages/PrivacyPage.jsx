@@ -31,9 +31,10 @@ export function PrivacyPage() {
             um identificador da conta. Não temos acesso à sua senha, contatos, arquivos ou qualquer outro dado do Google.
           </p>
           <p>
-            Também guardamos o que você cadastra nas suas rifas: título, descrição, fotos, valor, chave Pix e WhatsApp
-            de contato. A chave Pix e o WhatsApp aparecem para quem abre o link da rifa, para que possam pagar e falar
-            com você. Rifas marcadas como privadas, e as fotos delas, só ficam visíveis para você.
+            Também guardamos o que você cadastra nas suas rifas: título, descrição, fotos, valor, chave Pix ou
+            InfiniteTag e WhatsApp de contato. A chave Pix e o WhatsApp aparecem para quem abre o link da rifa, para que
+            possam pagar e falar com você. A InfiniteTag não aparece na página: ela só é usada para criar os links de
+            pagamento na InfinitePay. Rifas marcadas como privadas, e as fotos delas, só ficam visíveis para você.
           </p>
         </section>
 

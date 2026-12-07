@@ -5,6 +5,7 @@ import { useToast } from '../../../shared/ui/feedback/ToastProvider';
 import {
   MAX_DESCRIPTION_LENGTH, MAX_TITLE_LENGTH, toFormValues, toPayload,
 } from '../model/raffleFormModel';
+import { PaymentMethodFields } from './PaymentMethodFields';
 import { PhotoPicker } from './PhotoPicker';
 
 export function RaffleForm({
@@ -74,14 +75,12 @@ export function RaffleForm({
         <p className="small muted">Quantidade e valor não podem mudar porque já existem números reservados ou pagos.</p>
       )}
 
-      <div className="grid2">
-        <label>Chave PIX para pagamento <span className="hint">Para onde os compradores enviam o PIX</span>
-          <input {...field('pix_key')} maxLength={200} required placeholder="CPF, celular, e-mail ou chave aleatória" />
-        </label>
-        <label>Seu WhatsApp (com DDD) <span className="hint">Para onde os compradores avisam que fizeram o PIX</span>
-          <PhoneInput {...maskedField('whatsapp')} required />
-        </label>
-      </div>
+      <PaymentMethodFields
+        values={values}
+        field={field}
+        onMethodChange={(method) => setField('payment_method', method)}
+        whatsappInput={<PhoneInput {...maskedField('whatsapp')} required />}
+      />
 
       <div className="grid2">
         <label>Tempo de reserva <span className="hint">Sem confirmação nesse prazo, o número volta a ficar disponível</span>

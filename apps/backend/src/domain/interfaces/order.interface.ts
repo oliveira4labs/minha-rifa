@@ -14,6 +14,13 @@ export interface Order {
   expiresAt: number;
   proofSentAt: number | null;
   paidAt: number | null;
+  paymentUrl: string | null;
+  paymentHandle: string | null;
+  paymentAmountCents: number | null;
+  paymentTransactionNsu: string | null;
+  paymentCaptureMethod: string | null;
+  refundNeededAt: number | null;
+  refundedAt: number | null;
 }
 
 export type NewHeldOrder = Pick<Order, 'raffleId' | 'token' | 'numbers' | 'createdAt' | 'expiresAt'>;
@@ -24,3 +31,17 @@ export interface TakenNumber {
   buyerName: string | null;
   buyerPhone: string | null;
 }
+
+export interface PaymentLinkRecord {
+  url: string;
+  handle: string;
+  amountCents: number;
+}
+
+export interface ConfirmedPayment {
+  transactionNsu: string;
+  captureMethod: string | null;
+  paidAt: number;
+}
+
+export type PaymentOutcome = 'paid' | 'already_paid' | 'refund_needed' | 'not_paid' | 'ignored';

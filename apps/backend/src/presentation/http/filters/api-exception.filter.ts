@@ -3,11 +3,12 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import {
-  BusinessRuleError, DomainError, NotFoundError, NumbersUnavailableError, UnauthenticatedError,
+  BusinessRuleError, DomainError, NotFoundError, NumbersUnavailableError, PaymentGatewayError, UnauthenticatedError,
 } from '../../../domain/errors/domain.errors.js';
 
 function statusOf(err: DomainError): number {
   if (err instanceof NumbersUnavailableError) return HttpStatus.CONFLICT;
+  if (err instanceof PaymentGatewayError) return err.failure === 'unavailable' ? HttpStatus.BAD_GATEWAY : HttpStatus.BAD_REQUEST;
   if (err instanceof NotFoundError) return HttpStatus.NOT_FOUND;
   if (err instanceof UnauthenticatedError) return HttpStatus.UNAUTHORIZED;
   if (err instanceof BusinessRuleError) return HttpStatus.BAD_REQUEST;

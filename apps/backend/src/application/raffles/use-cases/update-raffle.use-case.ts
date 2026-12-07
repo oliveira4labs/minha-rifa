@@ -4,7 +4,7 @@ import type { UseCase } from '../../common/interfaces/use-case.interface.js';
 import { OK, type OkDto } from '../../common/dto/ok.dto.js';
 import type { UpdateRaffleInputDto } from '../dto/raffle.dto.js';
 import {
-  assertPhotoCount, requireOwnedRaffle, resolvePhotoFiles, toRaffleDetails,
+  assertPaymentReady, assertPhotoCount, requireOwnedRaffle, resolvePhotoFiles, toRaffleDetails,
 } from '../raffle.helpers.js';
 import { OrderRepository } from '../../../domain/repositories/order.repository.js';
 import type { IOrderRepository } from '../../../domain/repositories/interfaces/order.repository.interface.js';
@@ -14,6 +14,8 @@ import { PhotoStorage } from '../../../domain/repositories/photo-storage.js';
 import type { IPhotoStorage } from '../../../domain/repositories/interfaces/photo-storage.interface.js';
 import { RaffleRepository } from '../../../domain/repositories/raffle.repository.js';
 import type { IRaffleRepository } from '../../../domain/repositories/interfaces/raffle.repository.interface.js';
+import { PaymentGateway } from '../../../domain/repositories/payment-gateway.js';
+import type { IPaymentGateway } from '../../../domain/repositories/interfaces/payment-gateway.interface.js';
 import { UnitOfWork } from '../../../domain/repositories/unit-of-work.js';
 import type { IUnitOfWork } from '../../../domain/repositories/interfaces/unit-of-work.interface.js';
 
@@ -25,6 +27,7 @@ export class UpdateRaffleUseCase implements UseCase<UpdateRaffleInputDto, OkDto>
     @Inject(PhotoRepository) private readonly photos: IPhotoRepository,
     @Inject(PhotoStorage) private readonly storage: IPhotoStorage,
     @Inject(UnitOfWork) private readonly unitOfWork: IUnitOfWork,
+    @Inject(PaymentGateway) private readonly payments: IPaymentGateway,
   ) {}
 
   async execute({ userId, raffleId, data }: UpdateRaffleInputDto): Promise<OkDto> {
@@ -34,6 +37,7 @@ export class UpdateRaffleUseCase implements UseCase<UpdateRaffleInputDto, OkDto>
     const locked = isPricingLocked(await this.orders.countNumbers(raffle.id));
     const details = toRaffleDetails(data, locked ? raffle : undefined, raffle);
     assertPhotoCount(data.photos);
+    await assertPaymentReady(this.payments, details, raffle);
 
     const current = await this.photos.listByRaffle(raffle.id);
     const files = await resolvePhotoFiles(data.photos, this.storage, details.visibility, current);

@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useDocumentTitle } from '../shared/hooks/useDocumentTitle';
 import { ErrorCard, Loading } from '../shared/ui/components';
 import { useToast } from '../shared/ui/feedback/ToastProvider';
@@ -16,6 +16,15 @@ import { useCart } from '../features/public-raffle/hooks/useCart';
 import { usePublicRaffle } from '../features/public-raffle/hooks/usePublicRaffle';
 import { addOrderToken, saveBuyer } from '../features/public-raffle/lib/buyerStorage';
 
+const ACTIVE_STATUSES = new Set(['pending', 'proof_sent', 'paid']);
+
+const PAYMENT_RESULT_MESSAGES = {
+  paid: ['Pagamento confirmado! Boa sorte 🍀', false],
+  already_paid: ['Pagamento confirmado! Boa sorte 🍀', false],
+  not_paid: ['Ainda não recebemos a confirmação do pagamento. Se você pagou, ela aparece aqui em instantes.', true],
+  refund_needed: ['O pagamento chegou depois do prazo e os números já tinham sido liberados. O organizador vai devolver o valor.', true],
+};
+
 const scrollToPendingOrder = () => requestAnimationFrame(() => {
   document.querySelector('.order.pending')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
@@ -23,10 +32,14 @@ const scrollToPendingOrder = () => requestAnimationFrame(() => {
 export function PublicRafflePage() {
   const { slug } = useParams();
   const toast = useToast();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [reserving, setReserving] = useState(false);
+  const [payingToken, setPayingToken] = useState(null);
   const { data, orders, error, refresh } = usePublicRaffle(slug, { paused: reserving });
   const raffle = data?.raffle;
-  const ownedCount = orders.reduce((sum, o) => sum + o.numbers.length, 0);
+  const ownedCount = orders.filter((o) => ACTIVE_STATUSES.has(o.status)).reduce((sum, o) => sum + o.numbers.length, 0);
+  const handledReturn = useRef(false);
   const cart = useCart(slug, { maxPerBuyer: raffle?.max_per_buyer, ownedCount, onSynced: refresh });
   useDocumentTitle(raffle?.title ?? 'Rifa');
 
@@ -41,6 +54,44 @@ export function PublicRafflePage() {
     return cart.toggle(n);
   }, [raffle, cart, toast]);
 
+  useEffect(() => {
+    const payment = {
+      order_nsu: searchParams.get('order_nsu'),
+      slug: searchParams.get('slug'),
+      transaction_nsu: searchParams.get('transaction_nsu'),
+    };
+    if (handledReturn.current || !payment.order_nsu || !payment.slug || !payment.transaction_nsu) return;
+    handledReturn.current = true;
+    navigate({ search: '' }, { replace: true });
+    publicRaffleApi.confirmPayment(payment)
+      .then(({ status }) => {
+        const message = PAYMENT_RESULT_MESSAGES[status];
+        if (message) toast(...message);
+      })
+      .catch((err) => toast(err.message, true))
+      .finally(() => refresh());
+  }, [searchParams, navigate, toast, refresh]);
+
+  useEffect(() => {
+    const reset = (e) => {
+      if (e.persisted) setPayingToken(null);
+    };
+    window.addEventListener('pageshow', reset);
+    return () => window.removeEventListener('pageshow', reset);
+  }, []);
+
+  async function pay(token) {
+    setPayingToken(token);
+    try {
+      const { url } = await publicRaffleApi.pay(token);
+      window.location.assign(url);
+    } catch (err) {
+      toast(err.message, true);
+      setPayingToken(null);
+      await refresh();
+    }
+  }
+
   async function reserve(buyer) {
     try {
       const { token } = await publicRaffleApi.reserve(slug, { ...buyer, token: cart.token });
@@ -49,7 +100,9 @@ export function PublicRafflePage() {
       cart.forget();
       setReserving(false);
       await refresh();
-      toast('Pronto! Seus números estão guardados. Agora é só fazer o PIX e avisar o organizador.');
+      toast(raffle.payment_method === 'infinitepay'
+        ? 'Pronto! Seus números estão guardados. Agora é só pagar.'
+        : 'Pronto! Seus números estão guardados. Agora é só fazer o PIX e avisar o organizador.');
       scrollToPendingOrder();
     } catch (err) {
       toast(err.message, true);
@@ -83,7 +136,7 @@ export function PublicRafflePage() {
         {orders.length > 0 && (
           <section className="stack-sm">
             <h2>Seus números</h2>
-            <BuyerOrders orders={orders} raffle={raffle} onProofSent={sendProof} />
+            <BuyerOrders orders={orders} raffle={raffle} onProofSent={sendProof} payingToken={payingToken} onPay={pay} />
           </section>
         )}
         {raffle.status === 'open' && (

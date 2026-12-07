@@ -36,7 +36,12 @@ export function ReserveDialog({ open, numbers, raffle, expiresAt, onClose, onCon
           Números {padNumbers(numbers, raffle.total_numbers).join(', ')} — total {formatMoney(numbers.length * raffle.price_cents)}
         </p>
         {expiresAt && (
-          <p className="small">Finalize em <b className="num"><Countdown to={expiresAt} /></b>: confirme seus dados, faça o PIX e avise o organizador.</p>
+          <p className="small">
+            Finalize em <b className="num"><Countdown to={expiresAt} /></b>:{' '}
+            {raffle.payment_method === 'infinitepay'
+              ? 'confirme seus dados e pague com Pix ou cartão.'
+              : 'confirme seus dados, faça o PIX e avise o organizador.'}
+          </p>
         )}
         <label>Seu nome completo
           <input name="name" maxLength={80} required autoComplete="name" value={buyer.name} onChange={update('name')} />

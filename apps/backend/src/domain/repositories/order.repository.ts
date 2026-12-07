@@ -1,5 +1,5 @@
 import type {
-  NewHeldOrder, Order, ReleaseStatus, TakenNumber,
+  ConfirmedPayment, NewHeldOrder, Order, PaymentLinkRecord, ReleaseStatus, TakenNumber,
 } from '../interfaces/order.interface.js';
 import type { NumberCounts } from '../interfaces/raffle.interface.js';
 import type { IOrderRepository } from './interfaces/order.repository.interface.js';
@@ -21,4 +21,11 @@ export abstract class OrderRepository implements IOrderRepository {
   abstract markProofSent(id: number, sentAt: number): Promise<boolean>;
   abstract markPaid(id: number, paidAt: number): Promise<boolean>;
   abstract release(id: number, status: ReleaseStatus): Promise<void>;
+  abstract savePaymentLink(id: number, link: PaymentLinkRecord): Promise<Order | null>;
+  abstract markPaidOnline(id: number, payment: ConfirmedPayment): Promise<boolean>;
+  abstract restorePaid(order: Order, payment: ConfirmedPayment): Promise<boolean>;
+  abstract attachPayment(id: number, payment: ConfirmedPayment): Promise<boolean>;
+  abstract flagRefund(id: number, payment: ConfirmedPayment): Promise<void>;
+  abstract listRefundsByRaffle(raffleId: number): Promise<Order[]>;
+  abstract markRefunded(id: number, refundedAt: number): Promise<boolean>;
 }
