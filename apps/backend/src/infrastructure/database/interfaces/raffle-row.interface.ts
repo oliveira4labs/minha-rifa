@@ -1,4 +1,4 @@
-import type { RaffleStatus, RaffleVisibility } from '../../../domain/interfaces/raffle.interface.js';
+import type { PaymentMethod, RaffleStatus, RaffleVisibility } from '../../../domain/interfaces/raffle.interface.js';
 
 export interface RaffleRow {
   id: number;
@@ -15,6 +15,8 @@ export interface RaffleRow {
   draw_date: number | null;
   status: RaffleStatus;
   visibility: RaffleVisibility;
+  payment_method: PaymentMethod;
+  infinitepay_handle: string | null;
   winner_number: number | null;
   drawn_at: number | null;
   created_at: number;

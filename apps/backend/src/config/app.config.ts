@@ -22,9 +22,14 @@ export const appConfig = {
   trustProxy: Number(process.env.TRUST_PROXY) || 0,
   cartActionsPerMinute: Number(process.env.CART_ACTIONS_PER_MINUTE) || 120,
   buyerSubmitsPerMinute: Number(process.env.BUYER_SUBMITS_PER_MINUTE) || 20,
+  paymentWebhooksPerMinute: Number(process.env.PAYMENT_WEBHOOKS_PER_MINUTE) || 120,
+  infinitepayApiUrl: (process.env.INFINITEPAY_API_URL || 'https://api.checkout.infinitepay.io').replace(/\/+$/, ''),
+  infinitepayTimeoutMs: 10_000,
 };
 
 export const googleRedirectUri = `${appConfig.appUrl}/api/auth/google/callback`;
+export const infinitepayWebhookUrl = `${appConfig.appUrl}/api/webhooks/infinitepay`;
+export const publicRaffleUrl = (slug: string) => `${appConfig.appUrl}/r/${encodeURIComponent(slug)}`;
 export const secureCookies = appConfig.appUrl.startsWith('https://');
 
 export const uploadDir = path.join(appConfig.dataDir, 'uploads');

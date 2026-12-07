@@ -64,22 +64,61 @@ function PendingOrder({ order, numbers, raffle, onProofSent }) {
   );
 }
 
+function OnlinePendingOrder({ order, numbers, paying, onPay }) {
+  return (
+    <div className="order pending">
+      <div className="order-head">
+        <span className="order-icon" aria-hidden="true">💳</span>
+        <b className="grow">Falta pagar</b>
+        <Tag variant="pending">Finalize em <Countdown to={order.expires_at} /></Tag>
+      </div>
+      <span>
+        Pague <b className="num">{formatMoney(order.total_cents)}</b> ({numbersLabel(numbers)}) com Pix ou cartão.
+        A confirmação é automática.
+      </span>
+      <button type="button" className="btn primary" disabled={paying} onClick={() => onPay(order.token)}>
+        {paying ? 'Abrindo o pagamento…' : 'Pagar agora'}
+      </button>
+      <p className="small muted">Você vai para a página segura da InfinitePay e volta para cá depois de pagar.</p>
+    </div>
+  );
+}
+
 const sortedNumbers = (orders) => orders.flatMap((o) => o.numbers).sort((a, b) => a - b);
 
-export function BuyerOrders({ orders, raffle, onProofSent }) {
+export function BuyerOrders({ orders, raffle, onProofSent, payingToken, onPay }) {
   const paid = orders.filter((o) => o.status === 'paid');
   const waiting = orders.filter((o) => o.status === 'proof_sent');
   const pending = orders.filter((o) => o.status === 'pending');
+  const refunds = orders.filter((o) => o.refund_needed);
+  const online = raffle.payment_method === 'infinitepay';
   const label = (list) => capitalize(numbersLabel(padNumbers(sortedNumbers(list), raffle.total_numbers)));
   return (
     <>
-      {pending.map((o) => (
+      {pending.map((o) => (online ? (
+        <OnlinePendingOrder
+          key={o.token}
+          order={o}
+          numbers={padNumbers(o.numbers, raffle.total_numbers)}
+          paying={payingToken === o.token}
+          onPay={onPay}
+        />
+      ) : (
         <PendingOrder
           key={o.token}
           order={o}
           numbers={padNumbers(o.numbers, raffle.total_numbers)}
           raffle={raffle}
           onProofSent={onProofSent}
+        />
+      )))}
+      {refunds.map((o) => (
+        <OrderRow
+          key={o.token}
+          variant="waiting"
+          icon="↩️"
+          title="Pagamento fora do prazo"
+          subtitle={`Os números foram liberados antes do pagamento chegar. O organizador vai devolver ${formatMoney(o.total_cents)}.`}
         />
       ))}
       {waiting.length > 0 && (

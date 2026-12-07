@@ -12,6 +12,13 @@ export interface OrderRow {
   expires_at: number;
   proof_sent_at: number | null;
   paid_at: number | null;
+  payment_url: string | null;
+  payment_handle: string | null;
+  payment_amount_cents: number | null;
+  payment_transaction_nsu: string | null;
+  payment_capture_method: string | null;
+  refund_needed_at: number | null;
+  refunded_at: number | null;
 }
 
 export interface TakenNumberRow {

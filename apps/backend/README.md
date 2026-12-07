@@ -49,7 +49,9 @@ As migrações pendentes também rodam sozinhas quando a aplicação sobe (desli
 | `PRIVATE_UPLOADS_ACCEL_PATH` | — | Opcional. Com nginx na frente, a foto privada é entregue por `X-Accel-Redirect` para esse caminho em vez de `sendFile` |
 | `TRUST_PROXY` | `0` | Quantos proxies ficam na frente da app, para `req.ip` ser o IP real do comprador. No Dokploy (Traefik) é `1`; com Cloudflare em modo proxy, `2` |
 | `CART_ACTIONS_PER_MINUTE` | `120` | Cliques (ocupar/soltar número) por IP por minuto |
-| `BUYER_SUBMITS_PER_MINUTE` | `20` | Envios de dados e de avisos ao organizador por IP por minuto |
+| `BUYER_SUBMITS_PER_MINUTE` | `20` | Envios de dados, avisos ao organizador, links de pagamento e confirmações de pagamento por IP por minuto |
+| `PAYMENT_WEBHOOKS_PER_MINUTE` | `120` | Avisos da InfinitePay (`/api/webhooks/infinitepay`) por IP por minuto |
+| `INFINITEPAY_API_URL` | `https://api.checkout.infinitepay.io` | API do checkout da InfinitePay. Só mude para apontar para um servidor falso em testes |
 
 Toda a configuração está em [`src/config/app.config.ts`](src/config/app.config.ts).
 
@@ -286,7 +288,7 @@ users ─┬─< sessions
 | `raffles` | `slug` (único), `user_id`, `title`, `description`, `total_numbers`, `price_cents`, `pix_key`, `whatsapp`, `reserve_minutes`, `max_per_buyer`, `draw_date`, `status` (`open`/`drawn`), `visibility` (`public`/`private`), `winner_number`, `drawn_at` | Datas em ms (epoch). Valores em centavos |
 | `photos` | `raffle_id`, `filename`, `position` | Arquivo em `DATA_DIR/uploads/public` ou `/private` (segue a visibilidade da rifa); `position` 0 = capa |
 | `remote_config` | `key` (PK), `value`, `is_public`, `description` | Chaves que mudam o comportamento sem deploy. Hoje: `createUser` (`enabled`/`disabled`) |
-| `orders` | `raffle_id`, `token` (único), `buyer_name`, `buyer_phone`, `numbers` (JSONB), `status`, `created_at`, `expires_at`, `proof_sent_at`, `paid_at` | `status`: `held`, `pending`, `proof_sent`, `paid`, `expired`, `cancelled`. Nome e telefone são vazios só em `held` (e nos expirados/cancelados que vieram dele) |
+| `orders` | `raffle_id`, `token` (único), `buyer_name`, `buyer_phone`, `numbers` (JSONB), `status`, `created_at`, `expires_at`, `proof_sent_at`, `paid_at`, `payment_url`, `payment_handle`, `payment_amount_cents`, `payment_transaction_nsu` (único), `payment_capture_method`, `refund_needed_at`, `refunded_at` | `status`: `held`, `pending`, `proof_sent`, `paid`, `expired`, `cancelled`. Nome e telefone são vazios só em `held` (e nos expirados/cancelados que vieram dele) |
 | `tickets` | PK `(raffle_id, number)`, `order_id` | **Garante que um número só pertence a um pedido ativo.** Linhas existem só para pedidos `held`/`pending`/`proof_sent`/`paid` |
 
 - Ids `BIGINT GENERATED ALWAYS AS IDENTITY`; datas em ms como `BIGINT` (o driver converte `BIGINT` para `number`).
@@ -381,6 +383,7 @@ Todas as respostas são JSON (`Cache-Control: no-store`). Erros: `{ "error": "me
 |---|---|---|
 | `POST` | `/api/orders/:id/approve` | Pedido `pending` ou `proof_sent` → `paid` |
 | `POST` | `/api/orders/:id/cancel` | Pedido `pending`, `proof_sent` ou `paid` → `cancelled`, libera os números |
+| `POST` | `/api/orders/:id/refunded` | Marca um pagamento para devolver como devolvido (funciona também com a rifa sorteada) |
 
 ### Público (sem login)
 
@@ -392,6 +395,9 @@ Todas as respostas são JSON (`Cache-Control: no-store`). Erros: `{ "error": "me
 | `POST` | `/api/r/:slug/reserve` | `{ token, name, phone }` | `{ token }`. Carrinho `held` → `pending` (mesmo prazo). Erro se o prazo acabou |
 | `GET` | `/api/pedido/:token` | — | `{ token, status, buyer_name, numbers, total_cents, expires_at, proof_sent_at }` |
 | `POST` | `/api/pedido/:token/comprovante` | — | `{ ok }`. `pending` → `proof_sent` (para o prazo). Erro se ainda for `held` ou se o prazo acabou |
+| `POST` | `/api/pedido/:token/pagamento` | — | `{ url }`. Só rifa InfinitePay e pedido `pending` no prazo. Cria o link na InfinitePay na primeira vez e reaproveita depois. Só devolve URL `https` de `*.infinitepay.io` |
+| `POST` | `/api/pagamentos/infinitepay/confirmar` | `{ order_nsu, slug, transaction_nsu }` | `{ status }` (`paid`, `already_paid`, `refund_needed`, `not_paid`, `ignored`). Chamado pela página quando a InfinitePay devolve o comprador |
+| `POST` | `/api/webhooks/infinitepay` | aviso da InfinitePay | `{ ok }`. Mesma confirmação. 502 se a InfinitePay não responder (ela tenta de novo) |
 
 O `token` do pedido (16 bytes aleatórios) é a única "credencial" do comprador e fica no `localStorage` dele.
 
@@ -446,9 +452,19 @@ Regra central: **o prazo é do comprador, não do admin.** O número fica ocupad
 
 ---
 
+### Pagamento pela InfinitePay
+
+- Cada rifa guarda a InfiniteTag (`infinitepay_handle`) do organizador; não há chave de API nem segredo guardado. O link é criado com a tag e o dinheiro cai na conta dela.
+- Ao salvar uma rifa InfinitePay com tag nova, o servidor cria um link de teste de R$ 1,00 ("não pague") para confirmar que a tag existe e que o checkout integrado está ligado.
+- O link do pedido usa `order_nsu = minharifa-<id do pedido>` e guarda no pedido a tag e o valor usados (`payment_handle`, `payment_amount_cents`), para conferir o pagamento mesmo se o organizador trocar a tag depois.
+- **O aviso da InfinitePay não tem assinatura.** Webhook e retorno só servem de gatilho: o servidor sempre chama o `payment_check` da InfinitePay com a tag, o `order_nsu`, o `transaction_nsu` e o `slug`, e só marca como pago com `paid: true` e valor ≥ o do pedido. O `transaction_nsu` é único entre pedidos.
+- Pagamento confirmado para pedido `pending`/`proof_sent` → `paid`. Para pedido `expired`/`cancelled` com a rifa aberta: tenta ocupar os números de novo (mesma transação `SERIALIZABLE`); se algum já foi pego, ou a rifa foi sorteada, ou já estava pago por outra transação, marca `refund_needed_at` para o organizador devolver. Pedido aprovado na mão só ganha a transação anotada.
+- Confirmações repetidas (webhook + retorno, ou reenvio) são idempotentes.
+
 ## Limitações conhecidas
 
 - O limite por IP fica em memória: vale para uma instância só e zera quando a app reinicia. Também não impede quem usa muitos IPs de ocupar números (eles expiram no prazo da rifa).
-- Sem testes automatizados (a paridade da API foi verificada com um script externo).
+- Sem testes automatizados (a paridade da API foi verificada com um script externo; o fluxo da InfinitePay foi testado contra um servidor falso).
+- O formato exato da resposta de `POST /links` da InfinitePay não é documentado; o cliente procura o link em `url`, `checkout_url`, `link`, `payment_url` ou `payment_link`.
 - Fotos chegam em base64 no JSON (corpo até 40 MB).
 - Fotos ficam em disco local (`DATA_DIR`): com várias instâncias, use um volume compartilhado ou mova para um storage de objetos (S3 etc.) implementando outro `PhotoStorage`.

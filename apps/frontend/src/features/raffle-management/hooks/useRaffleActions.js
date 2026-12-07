@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { fromDateTimeInput, padNumbers } from '../../../shared/lib/format';
+import { formatMoney, fromDateTimeInput, padNumbers } from '../../../shared/lib/format';
 import { useConfirm } from '../../../shared/ui/feedback/ConfirmProvider';
 import { useToast } from '../../../shared/ui/feedback/ToastProvider';
 import { rafflesApi } from '../../raffles/api/rafflesApi';
@@ -32,12 +32,24 @@ export function useRaffleActions(id, data, refresh, reveal) {
     const numbers = padNumbers(order.numbers, data.raffle.total_numbers).join(', ');
     const ok = await confirm({
       title: paid ? 'Desfazer esta venda?' : 'Recusar esta reserva?',
-      text: `${numbers} — ${order.buyer_name}\n\nOs números voltam a ficar disponíveis para outras pessoas.`,
+      text: `${numbers} — ${order.buyer_name}\n\nOs números voltam a ficar disponíveis para outras pessoas.`
+        + (order.paid_online ? '\n\nEssa pessoa pagou pela InfinitePay: devolva o valor pelo app da InfinitePay.' : ''),
       ok: paid ? 'Desfazer venda' : 'Recusar reserva',
       danger: true,
     });
     if (!ok) return;
     await ordersApi.cancel(order.id);
+    await refresh();
+  });
+
+  const markRefunded = run(async (refund) => {
+    const ok = await confirm({
+      title: 'Marcar como devolvido?',
+      text: `Confirme que você já devolveu ${formatMoney(refund.amount_cents)} para ${refund.buyer_name} pelo app da InfinitePay.`,
+      ok: 'Já devolvi',
+    });
+    if (!ok) return;
+    await ordersApi.refunded(refund.id);
     await refresh();
   });
 
@@ -85,5 +97,7 @@ export function useRaffleActions(id, data, refresh, reveal) {
     navigate('/painel');
   });
 
-  return { approveOrder, cancelOrder, saveDrawDate, draw, saveEdits, deleteRaffle };
+  return {
+    approveOrder, cancelOrder, markRefunded, saveDrawDate, draw, saveEdits, deleteRaffle,
+  };
 }

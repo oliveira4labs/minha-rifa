@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { orderTotalCents } from '../../../domain/rules/payment.rules.js';
 import { canDraw } from '../../../domain/rules/raffle.rules.js';
 import type { UseCase } from '../../common/interfaces/use-case.interface.js';
 import type { OwnedRaffleRefDto, RaffleDetailsDto } from '../dto/raffle.dto.js';
@@ -23,9 +24,10 @@ export class GetRaffleDetailsUseCase implements UseCase<OwnedRaffleRefDto, Raffl
 
   async execute({ userId, raffleId }: OwnedRaffleRefDto): Promise<RaffleDetailsDto> {
     const r = await requireOwnedRaffle(this.raffles, userId, raffleId);
-    const [counts, orders, taken, photos] = await Promise.all([
+    const [counts, orders, refunds, taken, photos] = await Promise.all([
       this.orders.countNumbers(r.id),
       this.orders.listManageableByRaffle(r.id),
+      this.orders.listRefundsByRaffle(r.id),
       this.orders.listTakenNumbers(r.id),
       this.photos.listByRaffle(r.id),
     ]);
@@ -45,6 +47,8 @@ export class GetRaffleDetailsUseCase implements UseCase<OwnedRaffleRefDto, Raffl
         draw_date: r.drawDate,
         status: r.status,
         visibility: r.visibility,
+        payment_method: r.paymentMethod,
+        infinitepay_handle: r.infinitepayHandle,
       },
       photos: photos.map((p) => ({ id: p.id, url: this.storage.url(p.filename, r.visibility) })),
       orders: orders.map((o) => ({
@@ -57,6 +61,18 @@ export class GetRaffleDetailsUseCase implements UseCase<OwnedRaffleRefDto, Raffl
         expires_at: o.expiresAt,
         proof_sent_at: o.proofSentAt,
         paid_at: o.paidAt,
+        paid_online: o.status === 'paid' && o.paymentTransactionNsu != null,
+        payment_capture_method: o.paymentCaptureMethod,
+      })),
+      refunds: refunds.map((o) => ({
+        id: o.id,
+        buyer_name: o.buyerName,
+        buyer_phone: o.buyerPhone,
+        numbers: o.numbers,
+        amount_cents: orderTotalCents(o, r),
+        payment_capture_method: o.paymentCaptureMethod,
+        refund_needed_at: o.refundNeededAt!,
+        refunded_at: o.refundedAt,
       })),
       taken: taken.map((t) => [t.number, t.status === 'paid' ? 'p' : 'r']),
       counts,

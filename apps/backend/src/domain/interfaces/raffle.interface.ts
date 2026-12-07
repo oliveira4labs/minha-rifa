@@ -2,6 +2,8 @@ export type RaffleStatus = 'open' | 'drawn';
 
 export type RaffleVisibility = 'public' | 'private';
 
+export type PaymentMethod = 'whatsapp' | 'infinitepay';
+
 export interface Raffle {
   id: number;
   slug: string;
@@ -17,6 +19,8 @@ export interface Raffle {
   drawDate: number | null;
   status: RaffleStatus;
   visibility: RaffleVisibility;
+  paymentMethod: PaymentMethod;
+  infinitepayHandle: string | null;
   winnerNumber: number | null;
   drawnAt: number | null;
   createdAt: number;
@@ -33,6 +37,8 @@ export interface RaffleDetails {
   maxPerBuyer: number | null;
   drawDate: number | null;
   visibility: RaffleVisibility;
+  paymentMethod: PaymentMethod;
+  infinitepayHandle: string | null;
 }
 
 export type NewRaffle = RaffleDetails & { slug: string; userId: number; createdAt: number };

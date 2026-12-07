@@ -6,6 +6,7 @@ import { DrawRevealDialog } from '../features/raffle-management/components/DrawR
 import { DrawSection } from '../features/raffle-management/components/DrawSection';
 import { EditRaffleSection } from '../features/raffle-management/components/EditRaffleSection';
 import { OrdersPanel } from '../features/raffle-management/components/OrdersPanel';
+import { RefundsSection } from '../features/raffle-management/components/RefundsSection';
 import { RaffleSummary } from '../features/raffle-management/components/RaffleSummary';
 import { ShareSection } from '../features/raffle-management/components/ShareSection';
 import { WinnerCard } from '../features/raffle-management/components/WinnerCard';
@@ -52,6 +53,7 @@ function RaffleOverview({ data, actions }) {
     <div className="stack">
       <RaffleSummary raffle={raffle} counts={counts} coverUrl={data.photos[0]?.url} />
       {winner && <WinnerCard raffle={raffle} winner={winner} />}
+      <RefundsSection refunds={data.refunds ?? []} raffle={raffle} onRefunded={actions.markRefunded} />
       <div className="manage-grid">
         {!winner && (
           <div className="manage-draw">

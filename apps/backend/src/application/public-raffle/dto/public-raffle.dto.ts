@@ -1,3 +1,4 @@
+import type { PaymentOutcome } from '../../../domain/interfaces/order.interface.js';
 import { MAX_NUMBERS } from '../../../domain/rules/raffle.rules.js';
 import {
   IntInRange, OptionalText, Phone, RequiredText,
@@ -52,6 +53,7 @@ export interface PublicRaffleInfoDto {
   draw_date: number | null;
   status: string;
   visibility: string;
+  payment_method: string;
 }
 
 export interface PublicRaffleDto {
@@ -79,4 +81,27 @@ export interface BuyerOrderDto {
   total_cents: number;
   expires_at: number;
   proof_sent_at: number | null;
+  paid_online: boolean;
+  refund_needed: boolean;
+}
+
+export interface PaymentLinkDto {
+  url: string;
+}
+
+export class ConfirmPaymentDto {
+  @OptionalText('Pedido', 64) order_nsu!: string;
+  @OptionalText('Fatura', 128) slug!: string;
+  @OptionalText('Fatura', 128) invoice_slug!: string;
+  @OptionalText('Transação', 128) transaction_nsu!: string;
+}
+
+export interface ConfirmPaymentInput {
+  orderNsu: string;
+  slug: string;
+  transactionNsu: string;
+}
+
+export interface PaymentConfirmationDto {
+  status: PaymentOutcome;
 }

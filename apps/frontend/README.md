@@ -56,8 +56,10 @@ Qualquer pessoa pode criar uma conta e vira administradora **apenas das rifas qu
 | Fotos | Até **8**; a primeira é a capa. JPG/PNG/WebP. O navegador reduz para no máx. 1600px no lado maior (JPEG 85%, sem cortar) antes de enviar e recusa originais acima de 30 MB; o servidor aceita até 5 MB por foto. Na página pública a foto aparece inteira, com o fundo desfocado da própria foto preenchendo as sobras |
 | Quantidade de números | Entre **2 e 5000**. Números vão de 1 até a quantidade |
 | Valor por número | Maior que zero, até R$ 100.000,00. Digitado em reais (`10,00`, `1.234,50`) e enviado em centavos |
-| Chave PIX | Obrigatória, até 200 caracteres. Texto livre (CPF, celular, e-mail, aleatória) |
-| WhatsApp do administrador | Obrigatório, com DDD (10 a 13 dígitos). É para onde o comprador manda a mensagem avisando que pagou |
+| Forma de pagamento | **PIX + WhatsApp** (padrão, o fluxo manual) ou **InfinitePay** (Pix ou cartão, confirmação automática). Rifas antigas ficam em PIX + WhatsApp |
+| Chave PIX | Só em PIX + WhatsApp: obrigatória, até 200 caracteres. Texto livre (CPF, celular, e-mail, aleatória) |
+| InfiniteTag | Só em InfinitePay: obrigatória, sem o `$` (o `$` e maiúsculas são removidos). Ao salvar, o servidor testa com a InfinitePay se a tag existe e se o checkout integrado está ligado. O formulário mostra "Os pagamentos vão para $tag" e um tutorial de como pegar a tag e ligar o checkout. Cada número precisa custar pelo menos **R$ 1,00** (mínimo da InfinitePay) |
+| WhatsApp do administrador | Obrigatório, com DDD (10 a 13 dígitos). Em PIX + WhatsApp é para onde o comprador avisa que pagou; em InfinitePay, só contato |
 | Tempo de reserva | Em minutos, horas ou dias. O servidor aceita de **5 minutos a 30 dias**. Padrão em rifa nova: 30 minutos. O campo sempre abre em minutos, também ao editar (uma rifa de 2 horas aparece como 120 minutos). É o prazo do **comprador** (do clique até avisar o organizador), não do admin |
 | Limite por comprador | Opcional. Máximo de números por WhatsApp na rifa |
 | Data do sorteio | Opcional. Pode ser alterada depois |
@@ -104,13 +106,21 @@ Cada reserva é um **pedido** com um ou mais números. A regra central:
 
 ### Pagamento
 
-Não há integração com meio de pagamento. O fluxo é manual:
+Cada rifa escolhe a forma de pagamento. **PIX + WhatsApp** é manual:
 
 1. O comprador clica nos números: eles ficam guardados e a barra de baixo mostra "Finalize em …" com o tempo restante.
 2. Em **Continuar**, informa nome e WhatsApp e vê o card "Falta o PIX" em "Seus números": "Finalize em …", o valor com os números, a chave PIX para copiar e o botão "Já paguei, avisar o organizador".
 3. Copia a chave PIX e paga fora do sistema.
 4. Toca em "Já paguei, avisar o organizador": o pedido vira a linha "Aguardando confirmação" (o relógio para) e abre a conversa com o administrador já com a mensagem pronta (nome, rifa, números, total e "Já fiz o PIX, pode conferir?"). Depois de confirmado, a linha vira "Pagamento confirmado".
 5. O administrador confere no extrato do banco dele, sem prazo, e clica em **Confirmar pagamento** no painel (ou **Recusar**). Ele também pode confirmar um pedido ainda "Aguardando pagamento". Uma venda paga ainda pode ser **desfeita** enquanto a rifa estiver aberta.
+
+**InfinitePay** (cada organizador usa a própria conta; o dinheiro cai direto nela):
+
+1. Depois de informar nome e WhatsApp, o comprador vê o card "Falta pagar" com o valor, o prazo e o botão **Pagar agora**.
+2. O botão pede ao servidor o link de pagamento do pedido (criado uma vez e reaproveitado) e leva o comprador à página da InfinitePay, onde ele paga com Pix ou cartão.
+3. A confirmação é automática: a InfinitePay avisa o servidor (webhook) e devolve o comprador para a página da rifa. Nos dois casos o servidor **confere o pagamento direto na InfinitePay** antes de marcar como pago (o aviso não tem assinatura e não é confiável sozinho).
+4. Pagamento que chega **depois do prazo**: se os números ainda estiverem livres, o pedido volta como pago. Se alguém já pegou um deles (ou a rifa já foi sorteada), o pedido fica como **pagamento para devolver**: o comprador vê "Pagamento fora do prazo · o organizador vai devolver" e o admin vê o card "Pagamentos para devolver" no painel, devolve pelo app da InfinitePay e clica em **Já devolvi**.
+5. O admin ainda pode confirmar ou recusar na mão. Se confirmar na mão e o aviso da InfinitePay chegar depois, nada é cobrado em dobro.
 
 ### Sorteio
 
